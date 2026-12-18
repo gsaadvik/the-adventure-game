@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4999ee">
+  <title>Alpine Drive</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="renderer.js"></script>
+  <script defer src="levels.js"></script>
+  <script defer src="towns.js"></script>
+  <script defer src="exploration.js"></script>
+  <script defer src="world.js"></script>
+  <script defer src="coupe.js"></script>
+  <script defer src="dashboard.js"></script>
+  <script defer src="garage.js"></script>
+  <script defer src="inventory.js"></script>
+  <script defer src="wildlife.js"></script>
+  <script defer src="survival.js"></script>
+  <script defer src="camera.js"></script>
+  <script defer src="drive.js"></script>
+</head>
+<body class="drive">
+  <main aria-label="Alpine Drive">
+    <canvas id="game" role="img" aria-label="Dodge the striped barriers and reach the checkered finish. Use WASD to drive, Q to boost, G for the garage, hold E to interact, Space to collect a win, V to aim, arrows to adjust, J to hunt, R to restart."></canvas>
+    <div class="hud">
+      <canvas id="speed" width="92" height="22" role="img" aria-label="Cruising speed"></canvas>
+      <div class="controls">
+        <a href="animation.html" class="switch" title="Watch 2D loop" aria-label="Watch 2D loop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 7h7v6H6v2h5v2H4v-6h5V9H4z M13 7h5v1h1v1h1v6h-1v1h-1v1h-5zM15 9v6h2v-1h1v-4h-1V9z"/></svg>
+        </a>
+        <button id="reset" title="Restart level (R)" aria-label="Restart level">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v3h1V7h2V6h6v1h2v2h1v6h-1v2h-2v1H9v-1H7v-2h4v1h4v-1h1v-1h1v-4h-1V9h-1V8h-4v1H9v1h3v2H5z"/></svg>
+        </button>
+        <button id="sound" aria-label="Sound" aria-pressed="false" title="Turn sound on (M)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10h3V8h2V6h2v12H9v-2H7v-2H4z"/>
+            <path class="off" d="M13 9h2v2h2V9h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2v-2h-2z"/>
+            <path class="on" d="M13 9h2v1h1v4h-1v1h-2v-2h1v-2h-1zM16 6h2v2h1v2h1v4h-1v2h-1v2h-2v-2h1v-2h1v-4h-1V8h-1z"/>
+          </svg>
+        </button>
+        <button id="pause" aria-label="Pause" title="Pause (Escape)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="off" d="M7 6h4v12H7zM13 6h4v12h-4z"/>
+            <path class="on" d="M8 5h2v1h2v2h2v1h2v2h2v2h-2v2h-2v1h-2v2h-2v1H8z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <button id="garage-open" title="Garage (G)" aria-haspopup="dialog">
+      <svg viewBox="0 0 22 16" aria-hidden="true"><path d="M5 1h12v2h1v3h2v2h1v6h-2v2h-3v-2H6v2H3v-2H1V8h1V6h2V3h1z" fill="#ff5743"/>
+      <path d="M7 3h8v1h1v3H6V4h1z" fill="#90ddfc"/><path d="M3 9h4v2H3zm12 0h4v2h-4z" fill="#fff3ad"/><path d="M8 11h6v2H8z" fill="#142442"/></svg>
+      Garage <kbd>G</kbd>
+    </button>
+    <dialog id="garage" aria-labelledby="garage-title">
+      <header><h1 id="garage-title">Garage</h1><span id="wallet"></span>
+        <button id="close-garage" aria-label="Close garage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h3v2h2v2h2V8h2V6h3v3h-2v2h-2v2h2v2h2v3h-3v-2h-2v-2h-2v2H9v2H6v-3h2v-2h2v-2H8V9H6z"/></svg></button>
+      </header>
+      <div id="cars"></div>
+      <p>Buying a car or entering a new world for the first time resets your win balance. Revisiting worlds is free. Cars and unlocked worlds are yours to keep.</p>
+    </dialog>
+    <nav class="level" aria-label="Choose a world">
+      <button id="prev" title="Previous world" aria-label="Previous world">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5v4h-3v2h-2v2h2v2h3v4h-4v-3H8v-2H6v-4h2V8h3V5z"/></svg>
+      </button>
+      <div class="level-info">
+        <div class="stats"><strong id="course-name"></strong><span id="wins"></span></div>
+        <div class="track"><i id="progress"></i><span id="markers"></span></div>
+      </div>
+      <button id="next" title="Next world" aria-label="Next world">
+        <svg class="lock" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill-rule="evenodd" d="M6 10h2V7h2V5h4v2h2v3h2v9H6zM10 10h4V7h-4zM11 13v3h2v-3z"/>
+        </svg>
+        <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v4h3v2h2v2h-2v2H9v4h4v-3h3v-2h2v-4h-2V8h-3V5z"/></svg>
+      </button>
+    </nav>
+    <div id="message" role="status" hidden></div>
+    <div id="complete" role="dialog" aria-labelledby="result" hidden>
+      <strong id="result"></strong>
+      <span id="award"></span>
+      <span id="unlock"></span>
+      <button id="advance"></button>
+      <button id="replay">Replay world</button>
+      <button id="finish-shop">Garage</button>
+    </div>
+    <div id="health" role="img" aria-label="10 hearts"></div>
+    <div id="vitals">
+      <label>Hunger <progress max="100" value="100" id="hunger"></progress></label>
+      <label>Thirst <progress max="100" value="100" id="thirst"></progress></label>
+      <span id="shield" hidden></span>
+      <div class="bag-buttons">
+        <button id="items" title="Open inventory (I)">I · Items</button>
+        <button id="pack" title="Open backpack (T)" hidden>T · Pack</button>
+      </div>
+    </div>
+    <dialog id="inventory-dialog" aria-labelledby="bag-title">
+      <header><h1 id="bag-title">Inventory</h1><button id="bag-close" aria-label="Close inventory">×</button></header>
+      <div id="bag-tabs">
+        <button id="base-tab"></button><button id="pack-tab"></button>
+      </div>
+      <div id="slots"></div>
+      <div id="item-options"></div>
+      <p id="item-info" role="status"></p>
+    </dialog>
+    <div id="camera-guide">
+      <span>Drag to look · Scroll or pinch to zoom</span>
+      <button id="reset-camera" title="Arrows to orbit and tilt, +/− to zoom, Home to reset">Reset view <kbd>Home</kbd></button>
+    </div>
+    <div id="landmark"></div>
+    <button id="collect-win" hidden>Space · Collect win</button>
+    <div id="sight" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M2 32h20m20 0h20M32 2v20m0 20v20M30 32h4"/></svg>
+      <span id="range"></span>
+      <span id="aim-tip">Arrows or drag to aim · J or tap to fire</span>
+    </div>
+    <div id="actions">
+      <div id="foot-actions" hidden>
+        <div id="inventory"></div>
+        <button data-action="KeyF">F · Switch</button>
+        <button data-action="KeyV" hidden>V · Aim</button>
+        <button data-action="KeyJ">J · Hunt</button>
+        <button data-action="KeyH">H · Eat</button>
+      </div>
+    </div>
+    <button id="interact" aria-label="Hold E to exit car">
+      Hold <kbd>E</kbd><span id="hold-label">Exit car</span><span id="hold-progress"></span>
+    </button>
+    <button id="return-road" title="Return to your last checkpoint (C)" hidden>
+      <canvas id="map" width="236" height="236" aria-hidden="true"></canvas>
+      <span>C · Return</span>
+    </button>
+    <button id="boost" title="Boost (Q)" aria-label="Boost (Q)">
+      <svg viewBox="0 0 16 20" aria-hidden="true"><path d="M7 1h7l-5 7h6L4 20l2-8H1z"/></svg>
+      <span>Q &nbsp; BOOST</span>
+      <span class="track"><i id="charge"></i></span>
+    </button>
+    <div class="keys" aria-label="Driving controls">
+      <button data-key="KeyW" aria-label="Accelerate" title="Accelerate (W)">W</button>
+      <button data-key="KeyA" aria-label="Steer left" title="Steer left (A)">A</button>
+      <button data-key="KeyS" aria-label="Brake and reverse" title="Brake and reverse (S)">S</button>
+      <button data-key="KeyD" aria-label="Steer right" title="Steer right (D)">D</button>
+    </div>
+    <p id="fallback">The 3D drive needs JavaScript and WebGL. <a href="animation.html">Play the 2D animation</a></p>
+  </main>
+</body>
+</html>
