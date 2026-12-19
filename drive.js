@@ -5,7 +5,7 @@ const state = { paused:false, time:0, level:0 };
 const player = {};
 const down = new Set(), pointers = new Map();
 const controls = [...document.querySelectorAll("[data-key]")];
-let previous, frame, renderer, drawWorld, objects, exploration, models, survival, towns;
+let previous, frame, renderer, drawWorld, objects, exploration, models, survival, towns, water;
 const notice = document.querySelector("#message");
 const complete = document.querySelector("#complete");
 const advance = document.querySelector("#advance");
@@ -56,11 +56,14 @@ function selectLevel(index) {
   }
   renderer.clearModels();
   drawWorld = createWorld(renderer);
+  water = createWater(renderer);
   towns = createTowns(renderer);
   objects = createCourseObjects(renderer);
   exploration = createExploration(renderer,profile.seed ^ Math.imul(index,374761393));
   models = Object.fromEntries(cars.map(car => [car.id,createCoupe(renderer,car)]));
-  survival = createSurvival(renderer);
+  const vitals=readVitals(survival);
+  survival=createSurvival(renderer);
+  Object.assign(survival,vitals);
   resetCar();
   showProgress();
   saveProgress();
@@ -76,6 +79,8 @@ function roadSpawn(segment,lane) {
 
 function spawn(point) {
   const { x,z,yaw } = point;
+  state.passedBarrier=false;
+  state.sinking=null;
   survival.parked = null;
   survival.aiming=survival.swimming=false;
   Object.assign(player,{ x,z,yaw,cameraYaw:yaw, steer:0, speed:0, travel:0, braking:false,
@@ -124,7 +129,7 @@ function displayResult() {
 }
 
 function finish() {
-  if (state.finished) return;
+  if (busy() || survival.parked || state.cleared!==objects.checkpoints.length) return;
   state.finished = true;
   player.speed = player.boost = 0;
   clearInput();
@@ -143,14 +148,15 @@ function continueGame() {
   else resetCar();
 }
 
-function crash(death=false) {
+function crash(death=false,sinking=null) {
   if (state.respawn || state.finished) return;
   state.hits++;
-  state.respawn = .45;
+  state.sinking=sinking;
+  state.respawn=sinking ? SINK_SECONDS : .45;
   player.speed = player.boost = 0;
   player.braking = true;
   clearInput();
-  message(death ? "Out of hearts" : "Crash!",.45,true);
+  message(sinking ? "Car sinking!" : death ? "Out of hearts" : "Crash!",state.respawn,true);
 }
 
 function returnToRoad() {
@@ -159,7 +165,7 @@ function returnToRoad() {
   const last = course.barriers[state.cleared-1];
   spawn(roadSpawn(state.checkpoint,last ? -Math.sign(last)*2.52 : 2.52));
   state.route=state.checkpoint;
-  message("Back on the road");
+  message("Back on course");
 }
 
 document.querySelector("#prev").addEventListener("click", () => selectLevel(state.level-1));
@@ -367,16 +373,25 @@ function visitField(p) {
 }
 
 function crossGates(p,oldX,oldZ) {
-  for (let i=0;i<objects.checkpoints.length;i++) {
-    if (!objects.checkpoints[i](oldX,oldZ,p)) continue;
-    markers.children[i].classList.add("saved");
-    state.cleared=i+1;
-    state.checkpoint=checkpointAt(course.barriers[i]);
-    state.spawn={ ...roadSpawn(state.checkpoint,-Math.sign(course.barriers[i])*2.52),
-      label:"checkpoint "+state.cleared };
+  const next=state.cleared;
+  if (objects.passages[next]?.(oldX,oldZ,p)) state.passedBarrier=true;
+  if (objects.checkpoints[next]?.(oldX,oldZ,p)) {
+    if (!state.passedBarrier) {
+      message("Missed the open side · C to retry");
+      return;
+    }
+    state.passedBarrier=false;
+    markers.children[next].classList.add("saved");
+    state.cleared++;
+    const barrier=course.barriers[next];
+    state.checkpoint=checkpointAt(barrier);
+    state.spawn={...roadSpawn(state.checkpoint,-Math.sign(barrier)*2.52),
+      label:"checkpoint "+state.cleared};
     message("Checkpoint "+state.cleared,.85);
   }
-  if (objects.finishLine(oldX,oldZ,p)) finish();
+  if (!objects.finishLine(oldX,oldZ,p)) return;
+  if (state.cleared===objects.checkpoints.length) finish();
+  else message("Reach gate "+(state.cleared+1)+" first · C to retry");
 }
 
 function parkedCarAt(p) {
@@ -404,6 +419,7 @@ function update(dt) {
   if (state.messageTime>0 && (state.messageTime-=dt)<=0) notice.hidden=true;
   if (state.respawn>0) {
     state.respawn=Math.max(0,state.respawn-dt);
+    if (state.sinking) advanceSink(player,state.sinking,state.respawn);
     if (!state.respawn) {
       spawn(state.spawn);
       if (survival.health<=0) survival.revive();
@@ -429,6 +445,11 @@ function update(dt) {
   } else {
     p.x+=dx;p.z+=dz;
     p.travel+=p.speed*dt;
+    const entry=waterEntry(p);
+    if (entry) {
+      crash(false,entry);
+      return;
+    }
     if (hitScenery(p) || objects.collision(p)) {
       crash();
       return;
@@ -443,9 +464,12 @@ function update(dt) {
   updateHold(dt);
   if (!survival.parked && Math.abs(p.offset)<9) {
     const segment=(p.angle/STEP+384)%384;
-    if (segment<=course.finish+2) state.route=segment;
     crossGates(p,oldX,oldZ);
-  }
+    const next=course.barriers[state.cleared];
+    const limit=next ? checkpointAt(next) : course.finish;
+    if (segment<=limit+1) state.route=Math.max(state.checkpoint,Math.min(limit,segment));
+    if (state.finished) state.route=course.finish;
+  } else state.passedBarrier=false;
 }
 
 function drawCar(p) {
@@ -453,6 +477,7 @@ function drawCar(p) {
   p.y=surfaceHeight(x,z);
   p.slopeX=(surfaceHeight(x+1,z)-surfaceHeight(x-1,z))/2;
   p.slopeZ=(surfaceHeight(x,z+1)-surfaceHeight(x,z-1))/2;
+  if (state.sinking && p===player) sinkPose(p,state.sinking);
   models[profile.selected](p);
 }
 
@@ -466,6 +491,7 @@ function render() {
   renderer.camera(x,y,z,yaw,pitch,focal);
   drawWorld(p.x,p.z,state.time);
   exploration.draw(p,state.time);
+  water.draw(p,state.time,state.sinking);
   towns.draw(p,x,z,y);
   objects.draw();
   // Don't put the parked car between the chase camera and the runner.

@@ -452,3 +452,14 @@ kbd { color:#ffd949; font:inherit; }
 @media (max-height:530px) {
   #camera-guide {top:calc(max(var(--gap),env(safe-area-inset-top)) + 84px);font-size:10px;}
 }
+
+#race-target {
+  position:absolute; top:calc(max(var(--gap),env(safe-area-inset-top)) + 25 * var(--unit));
+  left:50%; transform:translateX(-50%); background:#142442ed; color:#85fff4;
+  font:800 clamp(11px,calc(5.8 * var(--unit)),16px)/1.25 ui-monospace,Menlo,monospace;
+  text-transform:uppercase; white-space:nowrap; padding:.32em .65em; pointer-events:none;
+}
+.drive:has(#race-target:not([hidden])) #landmark {display:none;}
+@media(max-width:810px) { #race-target {top:calc(max(var(--gap),env(safe-area-inset-top)) + 130px);} }
+@media(max-width:615px) { #race-target {top:calc(max(var(--gap),env(safe-area-inset-top)) + 199px);} }
+@media(max-height:530px) { #race-target {top:calc(max(var(--gap),env(safe-area-inset-top)) + 48px);} }

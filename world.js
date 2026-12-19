@@ -117,14 +117,20 @@ function createWorld(renderer) {
     function strip(l,r,y0,y1,color,mesh = ground) {
       mesh.quad(point(a,l,y0), point(a,r,y1), point(b,r,y1), point(b,l,y0), color);
     }
-    strip(-5.3,5.3,0,0,0x505567);
-    if (i % 3 === 0) strip(-.095,.095,.009,.009,0xfffbe6);
-    for (const side of [-1,1]) {
-      strip(5.03*side,5.21*side,.009,.009,0xfffbe6);
-      strip(5.3*side,5.79*side,0,0,course === courses[2] ? 0xc0cfdb : 0xd3bd8d);
+    if (course.meadow) {
+      // Continuous turf down to the water. No asphalt, shoulders or center line.
+      strip(-11,-5.79,-.07,0,green[1]);
+      strip(-5.79,10,0,0,green[1]);
+    } else {
+      strip(-5.3,5.3,0,0,0x505567);
+      if (i % 3 === 0) strip(-.095,.095,.009,.009,0xfffbe6);
+      for (const side of [-1,1]) {
+        strip(5.03*side,5.21*side,.009,.009,0xfffbe6);
+        strip(5.3*side,5.79*side,0,0,course === courses[2] ? 0xc0cfdb : 0xd3bd8d);
+      }
+      strip(-11,-5.79,-.07,0,pick(green));
+      strip(5.79,10,0,0,pick(green));
     }
-    strip(-11,-5.79,-.07,0,pick(green));
-    strip(5.79,10,0,0,pick(green));
     strip(10,11,0,-.43,0xd8ca8f);
 
     // Leave wide gaps for driving out into the meadows and shallows.
@@ -142,7 +148,7 @@ function createWorld(renderer) {
     }
 
     if (course.signs.includes(i)) sign(detail,a);
-    if (i>=15 && i<380 && i%10===5) {
+    if (!course.meadow && i>=15 && i<380 && i%10===5) {
       const [x,,z] = point(a,-5.95,0);
       const yaw = bearingAt(a);
       detail.box(x,.44,z,.17,.88,.17,0xf8f6d7,yaw);
@@ -152,9 +158,13 @@ function createWorld(renderer) {
 
     // Tufts, flecks of gravel and small alpine flowers.
     for (let j=0; j<16; j++) {
-      const t = rand(a,b), offset = rand()<.5 ? rand(-10,-6.05) : rand(6,9.5);
+      const t=rand(a,b);
+      const offset=course.meadow ? rand(-10,9.5) : rand()<.5 ? rand(-10,-6.05) : rand(6,9.5);
       const [x,,z] = point(t,offset,0);
-      const h = rand(.09,.26);
+      const h=rand(.09,.26);
+      if (course.meadow && j%4===0) {
+        detail.disc(x,.004,z,.25+rand()*.42,.12+rand()*.25,pick([0x83be40,0x90c949]),6);
+      }
       detail.tri([x-.12,0,z],[x+.12,0,z],[x-.09,h,z+.1],pick([course.hills,green[0],green[2]]));
       if (rand()<.15) detail.box(x-.05,h,z+.07,.105,.083,.1,rand()<.6 ? 0xffcf23 : 0xfffaf0);
     }

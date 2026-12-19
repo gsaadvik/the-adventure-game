@@ -16,6 +16,7 @@
   <script defer src="dashboard.js"></script>
   <script defer src="garage.js"></script>
   <script defer src="inventory.js"></script>
+  <script defer src="water.js"></script>
   <script defer src="wildlife.js"></script>
   <script defer src="survival.js"></script>
   <script defer src="camera.js"></script>
@@ -23,13 +24,10 @@
 </head>
 <body class="drive">
   <main aria-label="Alpine Drive">
-    <canvas id="game" role="img" aria-label="Dodge the striped barriers and reach the checkered finish. Use WASD to drive, Q to boost, G for the garage, hold E to interact, Space to collect a win, V to aim, arrows to adjust, J to hunt, R to restart."></canvas>
+    <canvas id="game" role="img" aria-label="Pass the striped barriers through the open side, cross each cyan gate in order and reach the finish. Use WASD to drive, Q to boost, G for the garage, hold E to interact, Space to collect a win, V to aim, arrows to adjust, J to hunt, R to restart."></canvas>
     <div class="hud">
       <canvas id="speed" width="92" height="22" role="img" aria-label="Cruising speed"></canvas>
       <div class="controls">
-        <a href="animation.html" class="switch" title="Watch 2D loop" aria-label="Watch 2D loop">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 7h7v6H6v2h5v2H4v-6h5V9H4z M13 7h5v1h1v1h1v6h-1v1h-1v1h-5zM15 9v6h2v-1h1v-4h-1V9z"/></svg>
-        </a>
         <button id="reset" title="Restart level (R)" aria-label="Restart level">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v3h1V7h2V6h6v1h2v2h1v6h-1v2h-2v1H9v-1H7v-2h4v1h4v-1h1v-1h1v-4h-1V9h-1V8h-4v1H9v1h3v2H5z"/></svg>
         </button>
@@ -108,6 +106,7 @@
       <button id="reset-camera" title="Arrows to orbit and tilt, +/− to zoom, Home to reset">Reset view <kbd>Home</kbd></button>
     </div>
     <div id="landmark"></div>
+    <div id="race-target" hidden></div>
     <button id="collect-win" hidden>Space · Collect win</button>
     <div id="sight" hidden>
       <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M2 32h20m20 0h20M32 2v20m0 20v20M30 32h4"/></svg>
@@ -141,7 +140,7 @@
       <button data-key="KeyS" aria-label="Brake and reverse" title="Brake and reverse (S)">S</button>
       <button data-key="KeyD" aria-label="Steer right" title="Steer right (D)">D</button>
     </div>
-    <p id="fallback">The 3D drive needs JavaScript and WebGL. <a href="animation.html">Play the 2D animation</a></p>
+    <p id="fallback">Alpine Drive needs JavaScript and WebGL. Enable them in your browser and reload.</p>
   </main>
 </body>
 </html>

@@ -6,7 +6,7 @@ const STEP = TAU / 384;
 // in the barrier list block the left lane, positive numbers the right.
 const courses = [
   { name:"Alpine Lake", bends:[148,14,6,5], limit:22, finish:84,
-    barriers:[-9,31,-51,70], signs:[6,10,14,66,70],
+    meadow:true, barriers:[-9,31,-51,70], signs:[],
     grass:[0x93c847,0x8ac444,0x9bce49,0x82bf47], hills:0x60ad54, water:0x31bdd7,
     trees:[[0x175649,0x197451,0x329351],[0x1b6050,0x26875a,0x53a949]] },
   { name:"Amber Ridge", bends:[152,-16,-8,5], limit:26, finish:128,
@@ -51,7 +51,7 @@ function onRoad(a, offset = 0, height = 0) {
 function createCourseObjects(renderer) {
   const hazards = [], blocks = [];
   // A gate only counts when the car actually crosses between its endpoints.
-  function gate(segment,halfWidth) {
+  function gate(segment,halfWidth,blockedSide=0) {
     const angle = segment*STEP;
     const [x,,z] = onRoad(angle);
     const yaw = bearingAt(angle), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -61,9 +61,12 @@ function createCourseObjects(renderer) {
       if (start>=0 || end<0 || p.speed<=0) return false;
       const t = -start/(end-start);
       const side = (fromX-x+(p.x-fromX)*t)*c-(fromZ-z+(p.z-fromZ)*t)*s;
-      return Math.abs(side)<=halfWidth;
+      return Math.abs(side)<=halfWidth && blockedSide*side<=0;
     };
   }
+  // Require a forward pass through the gap beside each striped barrier
+  // before the corresponding timing line can count.
+  const passages=course.barriers.map(b=>gate(Math.abs(b),5.25,Math.sign(b)));
   const checkpoints = course.barriers.map(b => gate(checkpointAt(b),4.95));
   const finishLine = gate(course.finish,5.27);
   function add(segment,lane,halfWidth,halfDepth) {
@@ -78,7 +81,7 @@ function createCourseObjects(renderer) {
     blocks.push(add(Math.abs(segment),Math.sign(segment)*2.65,2.12,.38));
   }
   for (const segment of course.signs) add(segment,-6.65,.54,.08);
-  for (let i=15; i<380; i+=10) add(i,-5.95,.09,.1);
+  if (!course.meadow) for (let i=15; i<380; i+=10) add(i,-5.95,.09,.1);
 
   const block = new Mesh();
   const ink = 0x202333, orange = 0xff5d18;
@@ -97,22 +100,32 @@ function createCourseObjects(renderer) {
     block.box(s*1.72,1.38,0,.22,.18,.28,0xffdb45);
   }
   const barrier = renderer.upload(block);
-  // Thin paired turquoise timing lines match the ticks on the route meter.
-  const lines = new Mesh();
-  for (const barrier of course.barriers) {
-    const a = checkpointAt(barrier)*STEP;
-    const [x,,z] = onRoad(a);
-    const yaw = bearingAt(a);
-    for (const s of [-1,1]) {
-      lines.box(x+s*.17*Math.sin(yaw),.014,z+s*.17*Math.cos(yaw),9.85,.012,.115,0x52f4f2,yaw);
+  // The active gate marks the next destination across the meadow. Its
+  // banners are timing guides, so the driver can pass through them safely.
+  const lines=new Mesh(), banners=new Mesh();
+  for (const side of [-1,1]) {
+    lines.box(0,.014,side*.17,9.9,.012,.115,0x52f4f2);
+    const x=5.1*side;
+    banners.box(x,1.85,0,.13,3.7,.13,ink);
+    banners.box(x,2.45,0,.73,2.8,.12,0x067f96);
+    banners.box(x,3.87,0,.73,.2,.14,0x77ffff);
+    for (let j=0;j<3;j++) {
+      const y=1.5+j*.78;
+      banners.quad([x-.36,y-.21,-.08],[x+.36,y+.04,-.08],
+        [x+.36,y+.39,-.08],[x-.36,y+.14,-.08],0x8cfff5);
     }
   }
-  const timing = renderer.upload(lines);
+  const timing=renderer.upload(lines), active=renderer.upload(banners);
+  const destinations=course.barriers.map(b=>{
+    const a=checkpointAt(b)*STEP;
+    const [x,,z]=onRoad(a);
+    return {x,z,yaw:bearingAt(a)};
+  });
   const line = new Mesh();
   for (const s of [-1,1]) {
     line.box(s*5.5,2.7,0,.32,5.4,.32,ink);
     line.box(s*5.5,1.1,0,.44,2.2,.44,orange);
-    add(course.finish,s*5.5,.22,.22);
+    add(course.finish,s*5.5,.22,.22).finish=true;
   }
   line.box(0,5.05,0,11.4,1.31,.32,ink);
   for (let i=0; i<28; i++) for (let j=0; j<3; j++) {
@@ -122,10 +135,24 @@ function createCourseObjects(renderer) {
   }
   const flag = renderer.upload(line);
   const [fx,,fz] = onRoad(course.finish*STEP);
+  const target=document.querySelector("#race-target");
+  const finishVisible=()=>!course.meadow || state.cleared===checkpoints.length;
   function draw() {
-    renderer.draw(timing);
+    for (const [i,{x,z,yaw}] of destinations.entries()) {
+      if (!course.meadow || i===state.cleared) renderer.draw(timing,x,0,z,yaw);
+      if (i===state.cleared) renderer.draw(active,x,0,z,yaw);
+    }
     for (const b of blocks) renderer.draw(barrier,b.x,0,b.z,b.yaw);
-    renderer.draw(flag,fx,0,fz,bearingAt(course.finish*STEP));
+    if (finishVisible()) renderer.draw(flag,fx,0,fz,bearingAt(course.finish*STEP));
+    target.hidden=!course.meadow || !!survival.parked || state.finished || !!state.respawn || Math.abs(player.offset)>12;
+    if (!target.hidden) {
+      const dest=destinations[state.cleared];
+      const dx=(dest?.x ?? fx)-player.x, dz=(dest?.z ?? fz)-player.z;
+      const angle=angleDelta(Math.atan2(dx,dz),player.yaw);
+      const arrow="↑↗→↘↓↙←↖"[(8+Math.round(angle*4/Math.PI))%8];
+      const label=dest ? "Gate "+(state.cleared+1)+"/"+checkpoints.length : "Finish";
+      target.textContent=arrow+" "+label+" · "+Math.round(Math.hypot(dx,dz))+" m";
+    }
   }
 
   // Separating axes of the car and obstacle. Testing both orientations catches
@@ -133,6 +160,7 @@ function createCourseObjects(renderer) {
   function collision(p,walking=false) {
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
     for (const h of hazards) {
+      if (h.finish && !finishVisible()) continue;
       const x = h.x-p.x, z = h.z-p.z;
       if (x*x + z*z > 25) continue;
       if (walking) {
@@ -149,5 +177,5 @@ function createCourseObjects(renderer) {
     }
     return false;
   }
-  return { draw,collision,checkpoints,finishLine };
+  return { draw,collision,passages,checkpoints,finishLine };
 }

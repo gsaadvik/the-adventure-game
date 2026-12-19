@@ -99,6 +99,29 @@ function createRunner(renderer) {
 
 const EYE_HEIGHT=1.58;
 
+// Keep the three meters across level rebuilds and navigation. Checkpoints
+// still belong to a single race. Storage is optional for local file play.
+const vitalsKey=SAVE_KEY+".vitals";
+function readVitals(life) {
+  try {
+    const saved=life || JSON.parse(localStorage.getItem(vitalsKey));
+    if (!saved) return {};
+    const {health,hunger,thirst}=saved;
+    if (Number.isInteger(health) && health>0 && health<=10 &&
+        [hunger,thirst].every(n=>Number.isFinite(n) && n>=0 && n<=100)) {
+      return {health,hunger,thirst};
+    }
+  } catch { /* Use the starting values if the browser blocks storage. */ }
+  return {};
+}
+function saveVitals() {
+  if (!survival) return;
+  try { localStorage.setItem(vitalsKey,JSON.stringify(readVitals(survival))); }
+  catch { /* In-memory play continues. */ }
+}
+window.addEventListener("pagehide",saveVitals);
+document.addEventListener("visibilitychange",()=>{if (document.hidden) saveVitals();});
+
 function createSurvival(renderer) {
   const runner=createRunner(renderer);
   const ui=document.querySelector("#foot-actions"), bag=document.querySelector("#inventory");

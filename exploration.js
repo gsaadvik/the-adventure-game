@@ -44,7 +44,7 @@ function surfaceHeight(x,z) {
 function createExploration(renderer,seed) {
   const tiles = new Map();
   const collected = new Set(profile.collected);
-  const token = new Mesh(), flag = new Mesh(), spray = new Mesh();
+  const token = new Mesh(), flag = new Mesh();
   const cylinder = (r,t) => [r*Math.cos(t),r*Math.sin(t),-.135];
   for (let i=0; i<16; i++) {
     const t=i*TAU/16, u=(i+1)*TAU/16;
@@ -67,14 +67,7 @@ function createExploration(renderer,seed) {
     for(let j=0;j<4;j++) flag.box(side*3.45,3.95-j*.38,0,.56,.19,.17,0xf1ffff);
     flag.box(0,.055,side*.21,6.9,.085,.14,0x5ffff6);
   }
-  for (let i=0; i<14; i++) {
-    const t=i/14;
-    for (const s of [-1,1]) {
-      const x=s*(1.01+t*.9), z=-1.1-t*3.4;
-      spray.tri([x,.12,z],[x+s*.35,.12,z-.2],[x+s*.24,.27+.18*Math.sin(i*9),z+.18],0xdcffff);
-    }
-  }
-  const coinModel = renderer.upload(token), flagModel = renderer.upload(flag), wake = renderer.upload(spray);
+  const coinModel=renderer.upload(token), flagModel=renderer.upload(flag);
 
   function makeTile(ix,iz) {
     let n = seed ^ Math.imul(ix,73856093) ^ Math.imul(iz,19349663);
@@ -112,12 +105,12 @@ function createExploration(renderer,seed) {
       const y=surfaceHeight(x,z);
       const id=ix+"/"+iz+"/"+slot;
       const lake=pondAt(x,z);
-      if (Math.abs(offset)<20 || cityAt(x,z).d<56 || (lake && lake.d<lake.r+9)) continue;
-      if (k===0 && random()<.54 && Math.abs(offset)>29) {
+      if (offset> -20 || cityAt(x,z).d<56 || (lake && lake.d<lake.r+9)) continue;
+      if (k===0 && random()<.54 && offset< -29) {
         flags.push({id,x,y,z,yaw:Math.floor(random()*4)*TAU/4});
-      } else if (k===1 && offset< -80 && random()<.18) {
+      } else if (k===1 && offset< -200 && cityAt(x,z).d>100 && random()<.035) {
         tokens.push({id,x,y,z});
-      } else if (offset<0 && random()<.57) {
+      } else if (random()<.57) {
         const h=5+random()*6;
         const r=addPine(mesh,x,y,z,h,random);
         obstacles.push({x,z,r});
@@ -208,13 +201,12 @@ function createExploration(renderer,seed) {
       const tile=tileAt(i,j);
       renderer.draw(tile.model);
       for (const t of tile.tokens) {
-        if (!collected.has(t.id) && Math.hypot(p.x-t.x,p.z-t.z)<25) {
+        if (!collected.has(t.id) && Math.hypot(p.x-t.x,p.z-t.z)<10) {
           renderer.draw(coinModel,t.x,t.y+1.52+.17*Math.sin(time*3),t.z,time*2.25);
         }
       }
       for (const f of tile.flags) renderer.draw(flagModel,f.x,f.y,f.z,f.yaw);
     }
-    if (!survival.parked && p.offset>11 && Math.abs(p.speed)>1) renderer.draw(wake,p.x,-.32,p.z,p.yaw);
   }
   return { draw,nearby,collected,tiles };
 }
@@ -231,11 +223,19 @@ function drawMap(p) {
   m.translate(-p.x,-p.z);
   m.beginPath();
   for(let i=0;i<=384;i++) {
-    const [x,,z]=onRoad(i*STEP);
+    const [x,,z]=onRoad(i*STEP,10.8);
     m.lineTo(x,z);
   }
-  m.strokeStyle="#dae1c8"; m.lineWidth=9; m.stroke();
-  m.strokeStyle="#59677d"; m.lineWidth=6; m.stroke();
+  m.fillStyle="#247ca6";m.fill();
+  if (!course.meadow) {
+    m.beginPath();
+    for(let i=0;i<=384;i++) {
+      const [x,,z]=onRoad(i*STEP);
+      m.lineTo(x,z);
+    }
+    m.strokeStyle="#dae1c8";m.lineWidth=9;m.stroke();
+    m.strokeStyle="#59677d";m.lineWidth=6;m.stroke();
+  }
   for (const tile of exploration.tiles.values()) {
     m.fillStyle="#52f4f2";
     for (const f of tile.flags) m.fillRect(f.x-4,f.z-4,8,8);
